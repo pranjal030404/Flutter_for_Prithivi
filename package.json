@@ -1,0 +1,21 @@
+{
+  "name": "websocket-tcp-proxy",
+  "version": "1.0.0",
+  "description": "WebSocket to TCP proxy server for vehicle tracking",
+  "main": "websocket-tcp-proxy.js",
+  "scripts": {
+    "start": "node websocket-tcp-proxy.js"
+  },
+  "keywords": [
+    "websocket",
+    "tcp",
+    "proxy"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "ws": "^8.14.2"
+  }
+}

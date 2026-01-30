@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCP Connection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 540px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+
+        .header {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            color: #333;
+            background-color: white;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #7c5fb8;
+        }
+
+        .button {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 12px;
+            color: white;
+        }
+
+        .button-primary {
+            background-color: #7c5fb8;
+        }
+
+        .button-primary:hover {
+            background-color: #6a4fa3;
+        }
+
+        .button-primary:active {
+            transform: scale(0.98);
+        }
+
+        .button-secondary {
+            background-color: #8b6fc0;
+        }
+
+        .button-secondary:hover {
+            background-color: #7a5faa;
+        }
+
+        .button-danger {
+            background-color: #9b7fc8;
+        }
+
+        .button-danger:hover {
+            background-color: #8a6fb7;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .connection-info {
+            margin-top: 20px;
+            padding: 12px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .connection-info strong {
+            color: #333;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 15px;
+            }
+
+            .header {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">TCP Connection</div>
+
+        <div class="input-group">
+            <label>IMEI</label>
+            <input type="text" id="imei" placeholder="Enter IMEI">
+        </div>
+
+        <div class="input-group">
+            <label>Vehicle Number</label>
+            <input type="text" id="vehicleNumber" placeholder="Enter vehicle number">
+        </div>
+
+        <div class="input-group">
+            <label>Latitude</label>
+            <input type="text" id="latitude" placeholder="Enter latitude">
+        </div>
+
+        <div class="input-group">
+            <label>Longitude</label>
+            <input type="text" id="longitude" placeholder="Enter longitude">
+        </div>
+
+        <div class="input-group">
+            <label>
+                <input type="checkbox" id="useCurrentDateTime" checked onchange="toggleDateTime()" style="width: auto; margin-right: 8px;">
+                Use Current Date & Time
+            </label>
+        </div>
+
+        <div class="input-group">
+            <label>Date</label>
+            <input type="date" id="date" disabled>
+        </div>
+
+        <div class="input-group">
+            <label>Time</label>
+            <input type="time" id="time" step="1" disabled>
+        </div>
+
+        <button class="button button-primary" onclick="getCurrentLocation()">Get Current Location</button>
+        <button class="button button-secondary" onclick="connect()">Connect</button>
+        <button class="button button-secondary" onclick="sendData()" id="sendBtn" disabled>Send Data</button>
+        <button class="button button-danger" onclick="stopService()">Stop Service</button>
+
+        <div id="status" class="status"></div>
+
+        <div class="connection-info">
+            <strong>API Server:</strong> http://139.59.13.130:3000<br>
+            <strong>TCP Server:</strong> vlts.bihar.gov.in:9999
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://139.59.13.130:3000/send';  // API endpoint
+        const TCP_SERVER = 'vlts.bihar.gov.in:9999';  // Actual TCP server (for display)
+        let isConnected = false;
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            statusDiv.style.display = 'block';
+        }
+
+        function getCurrentLocation() {
+            if (!navigator.geolocation) {
+                showStatus('Geolocation is not supported by your browser', 'error');
+                return;
+            }
+
+            showStatus('Getting current location...', 'info');
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude.toFixed(6);
+                    const lon = position.coords.longitude.toFixed(6);
+                    
+                    document.getElementById('latitude').value = lat;
+                    document.getElementById('longitude').value = lon;
+                    
+                    showStatus('Location updated successfully!', 'success');
+                },
+                (error) => {
+                    let errorMessage = 'Unable to get location: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += 'Permission denied';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += 'Position unavailable';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += 'Request timeout';
+                            break;
+                        default:
+                            errorMessage += 'Unknown error';
+                    }
+                    showStatus(errorMessage, 'error');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 5000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        async function connect() {
+            try {
+                if (isConnected) {
+                    showStatus('Already connected!', 'info');
+                    return;
+                }
+
+                showStatus('Checking API server...', 'info');
+                
+                // Check if API server is running
+                const response = await fetch('http://139.59.13.130:3000/api/health', {
+                    method: 'GET'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('API Server:', data);
+                    isConnected = true;
+                    document.getElementById('sendBtn').disabled = false;
+                    showStatus('✓ Connected to API server successfully!', 'success');
+                } else {
+                    throw new Error('API server returned error');
+                }
+
+            } catch (error) {
+                showStatus('✗ Cannot connect to API server. Make sure it\'s running on port 3000', 'error');
+                console.error('Connection error:', error);
+                isConnected = false;
+                document.getElementById('sendBtn').disabled = true;
+            }
+        }
+
+        async function sendData() {
+            try {
+                if (!isConnected) {
+                    showStatus('✗ Not connected! Please connect first.', 'error');
+                    return;
+                }
+
+                // If using current date/time, update it before sending
+                const useCurrentDateTime = document.getElementById('useCurrentDateTime').checked;
+                if (useCurrentDateTime) {
+                    updateCurrentDateTime();
+                }
+
+                const imei = document.getElementById('imei').value.trim();
+                const vehicleNumber = document.getElementById('vehicleNumber').value.trim();
+                const latitude = document.getElementById('latitude').value.trim();
+                const longitude = document.getElementById('longitude').value.trim();
+                const date = document.getElementById('date').value.trim();
+                const time = document.getElementById('time').value.trim();
+
+                // Validate inputs
+                if (!imei || !vehicleNumber || !latitude || !longitude || !date || !time) {
+                    showStatus('✗ Please fill in all fields', 'error');
+                    return;
+                }
+
+                // Validate coordinates
+                const lat = parseFloat(latitude);
+                const lon = parseFloat(longitude);
+                if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                    showStatus('✗ Invalid coordinates! Lat: -90 to 90, Lon: -180 to 180', 'error');
+                    return;
+                }
+        
+                showStatus('⟳ Sending data to TCP server...', 'info');
+                console.log('Sending:', { imei, vehicleNumber, latitude, longitude, date, time });
+                
+                // Send data to API
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        imei,
+                        vehicleNumber,
+                        latitude,
+                        longitude,
+                        date,
+                        time
+                    })
+                });
+
+                const result = await response.json();
+                console.log('Response:', result);
+
+                if (result.success) {
+                    showStatus('✓ ' + result.message, 'success');
+                    if (result.response) {
+                        console.log('TCP Response:', result.response);
+                    }
+                } else {
+                    showStatus('✗ Error: ' + result.error, 'error');
+                }
+
+            } catch (error) {
+                showStatus('✗ Error: ' + error.message, 'error');
+                console.error('Send error:', error);
+            }
+        }
+
+        function stopService() {
+            if (isConnected) {
+                isConnected = false;
+                document.getElementById('sendBtn').disabled = true;
+                showStatus('Disconnected from API server', 'info');
+            } else {
+                showStatus('No active connection to stop', 'info');
+            }
+        }
+
+        function toggleDateTime() {
+            const checkbox = document.getElementById('useCurrentDateTime');
+            const dateInput = document.getElementById('date');
+            const timeInput = document.getElementById('time');
+            
+            if (checkbox.checked) {
+                // Disable inputs and use current date/time
+                dateInput.disabled = true;
+                timeInput.disabled = true;
+                updateCurrentDateTime();
+            } else {
+                // Enable inputs for manual entry
+                dateInput.disabled = false;
+                timeInput.disabled = false;
+            }
+        }
+
+        function updateCurrentDateTime() {
+            const now = new Date();
+            
+            // Set date (YYYY-MM-DD format)
+            const dateStr = now.toISOString().split('T')[0];
+            document.getElementById('date').value = dateStr;
+            
+            // Set time (HH:MM:SS format)
+            const timeStr = now.toTimeString().split(' ')[0];
+            document.getElementById('time').value = timeStr;
+        }
+
+        // Auto-populate with current location on page load (optional)
+        // Uncomment the line below if you want to auto-fetch location
+        // window.onload = getCurrentLocation;
+        
+        // Auto-populate current date and time
+        window.addEventListener('DOMContentLoaded', () => {
+            updateCurrentDateTime();
+            toggleDateTime(); // Initialize state based on checkbox
+        });
+    </script>
+</body>
+</html>
